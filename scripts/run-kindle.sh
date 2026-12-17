@@ -34,12 +34,17 @@ esac
 ANKINK_LIBRARY_PATH="$ANKINK_RUNTIME/lib"
 ANKINK_DAEMON="$ANKINK_RUNTIME/bin/ankinkd"
 ANKINK_PRELOAD="$ANKINK_RUNTIME/lib/libmesquite-whisper-touch.so"
+ANKINK_FIRMWARE_VERSION_FILE=/etc/version.txt
+if [ "${ANKINK_LAUNCHER_TEST:-0}" = 1 ]; then
+  ANKINK_FIRMWARE_VERSION_FILE=${ANKINK_LAUNCHER_TEST_VERSION_FILE:-/dev/null}
+fi
+
+# Whisper Touch forwards physical page keys on Oasis. The loader ABI says
+# nothing about page buttons. Match the product line, since PW3 (muscat)
+# shares a userspace ABI with Oasis 1 and Oasis 3 names Zelda in its build line.
 ANKINK_USE_WHISPER_TOUCH=0
-if [ "$ANKINK_ABI" = armel ]; then
-  ANKINK_USE_WHISPER_TOUCH=1
-elif [ -r /etc/version.txt ] && grep -Eqi '(zelda|stinger)' /etc/version.txt; then
-  # Oasis 2/3 use ARMHF on current firmware and retain physical page buttons.
-  # KOA3 was verified with this helper on firmware 5.18.2.1.1.
+if [ -r "$ANKINK_FIRMWARE_VERSION_FILE" ] &&
+   grep -Eq '^com\.lab126\.eink\.(whisky|cognac|zelda|stinger)\.os[[:space:]]*$' "$ANKINK_FIRMWARE_VERSION_FILE"; then
   ANKINK_USE_WHISPER_TOUCH=1
 fi
 

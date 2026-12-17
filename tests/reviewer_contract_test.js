@@ -3,6 +3,9 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { execFileSync } = require("node:child_process");
+const os = require("node:os");
+const path = require("node:path");
 
 const frontend = fs.readFileSync(process.argv[2], "utf8");
 const backend = fs.readFileSync(process.argv[3], "utf8");
@@ -73,9 +76,41 @@ assert.equal(Math.max(0, 0 - 1), 0);
 // harmless in the host simulator. The launcher and simulator expose all four
 // orientations while keeping the seven action buttons uniformly sized.
 assert.match(runKindle, /'supportedOrientation','UDLR'/);
-assert.match(runKindle, /ANKINK_USE_WHISPER_TOUCH=0[\s\S]*ANKINK_ABI" = armel[\s\S]*ANKINK_USE_WHISPER_TOUCH=1/);
-assert.match(runKindle, /grep -Eqi '\(zelda\|stinger\)' \/etc\/version\.txt[\s\S]*ANKINK_USE_WHISPER_TOUCH=1/,
-  "ARMHF Oasis 2/3 retain the page-button helper");
+const launcherFixture = fs.mkdtempSync(path.join(os.tmpdir(), "ankink-launcher-"));
+try {
+  const launcher = path.join(launcherFixture, "ankink.sh");
+  const version = path.join(launcherFixture, "version.txt");
+  fs.writeFileSync(launcher, runKindle);
+  for (const abi of ["armel", "armhf"]) {
+    const runtime = path.join(launcherFixture, abi);
+    fs.mkdirSync(path.join(runtime, "bin"), { recursive: true });
+    fs.mkdirSync(path.join(runtime, "lib"));
+    const loader = abi === "armel" ? "ld-linux.so.3" : "ld-linux-armhf.so.3";
+    fs.writeFileSync(path.join(runtime, "bin", "ankinkd"), "", { mode: 0o755 });
+    fs.writeFileSync(path.join(runtime, "lib", loader), "", { mode: 0o755 });
+    fs.writeFileSync(path.join(runtime, "lib", "libmesquite-whisper-touch.so"), "");
+    for (const [build, model, expected] of [
+      ["muscat_wario", "muscat", false],
+      ["whisky_duet", "whisky", true],
+      ["cognac_zelda", "cognac", true],
+      ["stinger_zelda", "stinger", true],
+      ["stinger_zelda", "unknown", false],
+    ]) {
+      fs.writeFileSync(version, `System Software Version: 002-juno_16020101_${build}-409747\ncom.lab126.eink.${model}.os\n`);
+      const plan = execFileSync("/bin/sh", [launcher], { encoding: "utf8", env: {
+        ...process.env,
+        ANKINK_LAUNCHER_TEST: "1",
+        ANKINK_LAUNCHER_TEST_ABI: abi,
+        ANKINK_LAUNCHER_TEST_VERSION_FILE: version,
+      }}).split("\n");
+      assert.ok(plan.includes(`WHISPER_TOUCH_PRELOAD=${expected ? "enabled" : "disabled"}`), `${abi} ${model}`);
+      const preload = expected ? path.join(runtime, "lib", "libmesquite-whisper-touch.so") : "";
+      assert.ok(plan.includes(`PRELOAD=${preload}`), `${abi} ${model} preload path`);
+    }
+  }
+} finally {
+  fs.rmSync(launcherFixture, { recursive: true, force: true });
+}
 assert.match(runKindle, /ANKINK_MESQUITE_COMMAND="\/usr\/bin\/mesquite[\s\S]*ANKINK_USE_WHISPER_TOUCH" = 1[\s\S]*LD_PRELOAD=\$ANKINK_PRELOAD/,
   "Whisper Touch is used only on page-button-capable paths");
 assert.match(runKindle, /\[ -e \/lib\/ld-linux-armhf\.so\.3 \][\s\S]*ANKINK_ABI=armhf/);

@@ -15,8 +15,8 @@ Mesquite HTML/CSS/ES5 UI -> XMLHttpRequest -> ankinkd (C++17) -> Anki rslib (Rus
 
 Mesquite owns painting, e-ink updates, touch input, and system integration.
 There is no bundled WPE WebKit, Mesa, Wayland, DRM, EGL, or FBInk rendering
-path. The launcher marks the window Whisper-Touch capable through the Kindle
-window-manager utility, allowing AwesomeWM to deliver Oasis Page Up/Page Down
+path. On Oasis models the launcher marks the window Whisper-Touch capable
+through the Kindle window-manager utility, allowing AwesomeWM to deliver Page Up/Page Down
 events directly to WebKit. `ankinkd` does not monitor `/dev/input` or provide
 an input-polling endpoint.
 
